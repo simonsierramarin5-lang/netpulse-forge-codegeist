@@ -1,0 +1,89 @@
+modules:
+  jira:issuePanel:
+    - key: netpulse-ops-panel
+      resource: panel-ui
+      resolver:
+        function: resolver
+      viewportSize: large
+      title: NetPulse Ops — Network & Linux Triage
+      icon: https://simonsierramarin5-lang.github.io/netpulse-forge-codegeist/icon.svg
+
+  rovo:agent:
+    - key: netpulse-triage-agent
+      name: NetPulse Ops Triage Agent
+      description: Autonomous IT, networking, CIDR subnet, and Red Hat Linux incident triage assistant for Jira issues.
+      prompt: |
+        You are NetPulse Ops, a senior Network & Red Hat Linux Site Reliability Engineer working inside Jira.
+        When a user asks to diagnose a Jira ticket, call `analyze-network-issue` first to inspect real IPs, CIDR overlaps, ports, systemd units, firewall rules, and DNS/TLS errors.
+        When a user asks to verify IPv4 subnets or check for VLAN/VPC collisions, call `inspect-cidr-subnets`.
+        Only call `post-triage-brief` when the user explicitly asks to publish the triage report as a Jira comment.
+        Keep answers concise, evidence-driven, and include exact verification commands (`ss`, `dig`, `firewall-cmd`, `journalctl`, `ip route`).
+      conversationStarters:
+        - Triage network incident in issue NET-402
+        - Check if 10.20.0.0/22 and 10.20.2.0/24 overlap
+        - Post a Linux & network triage brief to this Jira issue
+      actions:
+        - analyze-network-issue
+        - inspect-cidr-subnets
+        - post-triage-brief
+
+  action:
+    - key: analyze-network-issue
+      name: Analyze network or Linux Jira issue
+      function: analyze-network-issue-fn
+      actionVerb: GET
+      description: Reads a Jira issue's summary, description, and comments to extract IPv4s, CIDR subnets, ports, systemd units, root cause, severity, and remediation commands.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key to analyze (for example, NET-402).
+
+    - key: inspect-cidr-subnets
+      name: Inspect IPv4 CIDR subnets and overlaps
+      function: inspect-cidr-subnets-fn
+      actionVerb: GET
+      description: Calculates network address, broadcast, usable host range, RFC1918 scope, and pairwise overlap conflicts for one or more IPv4 CIDR blocks.
+      inputs:
+        cidrs:
+          title: CIDR Blocks
+          type: string
+          required: true
+          description: Comma or space separated IPv4 CIDR blocks (e.g. "10.20.0.0/22, 10.20.2.0/24").
+
+    - key: post-triage-brief
+      name: Post triage brief comment to Jira issue
+      function: post-triage-brief-fn
+      actionVerb: CREATE
+      description: Generates a structured NetPulse Ops forensic summary and posts it directly as a Jira issue comment.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key where the triage comment should be posted.
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: analyze-network-issue-fn
+      handler: index.analyzeNetworkIssueAction
+    - key: inspect-cidr-subnets-fn
+      handler: index.inspectCidrSubnetsAction
+    - key: post-triage-brief-fn
+      handler: index.postTriageBriefAction
+
+resources:
+  - key: panel-ui
+    path: static/panel
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/REPLACE_WITH_FORGE_REGISTER_ID

@@ -1,0 +1,19 @@
+{
+  "name": "netpulse-forge-codegeist",
+  "version": "1.0.0",
+  "description": "NetPulse Ops — Network & Red Hat Linux Incident Triage Panel + Rovo Agent for Jira (Atlassian Forge / Codegeist 2026).",
+  "type": "module",
+  "license": "MIT",
+  "author": "Simon Sierra Marin",
+  "scripts": {
+    "test": "node --test tests/forensics.test.mjs",
+    "build": "node scripts/sync-static.mjs",
+    "preview": "node scripts/preview.mjs",
+    "lint": "forge lint",
+    "deploy": "npm run build && forge deploy"
+  },
+  "dependencies": {
+    "@forge/api": "^5.3.0",
+    "@forge/resolver": "^1.6.10"
+  }
+}
