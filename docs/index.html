@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse Ops — Jira Network &amp; Linux Triage Panel</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="panel-shell">
+    <header class="panel-header">
+      <div class="brand">
+        <img src="icon.svg" alt="" class="brand-logo" />
+        <div>
+          <h1>NetPulse Ops</h1>
+          <p class="brand-sub">Network, CIDR &amp; Red Hat Linux Incident Triage · Forge + Rovo</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span id="env-badge" class="pill pill-info">Interactive Sandbox</span>
+        <span class="pill pill-rovo">Rovo Agent Ready</span>
+      </div>
+    </header>
+
+    <!-- Sandbox Incident Switcher (auto-hidden when embedded in live Jira issue context) -->
+    <section id="sandbox-bar" class="card sandbox-bar">
+      <div class="sandbox-row">
+        <label for="sample-select">Simulated Jira Issue:</label>
+        <select id="sample-select" aria-label="Select simulated Jira incident"></select>
+        <button id="btn-toggle-custom" class="btn btn-subtle" type="button">✎ Paste Custom Logs</button>
+      </div>
+      <div id="custom-editor" class="custom-editor hidden">
+        <div class="custom-fields">
+          <input id="custom-key" type="text" value="NET-500" placeholder="Issue Key (e.g. NET-500)" />
+          <input id="custom-summary" type="text" placeholder="Ticket summary..." />
+        </div>
+        <textarea id="custom-desc" rows="4" placeholder="Paste Jira ticket description, syslog, firewalld output, DNS trace, or CIDR blocks..."></textarea>
+        <div class="custom-actions">
+          <button id="btn-run-custom" class="btn btn-primary" type="button">⚡ Run Forensic Triage</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Triage Summary Banner -->
+    <section class="card verdict-card">
+      <div class="verdict-top">
+        <div>
+          <div class="issue-meta">
+            <span id="issue-key-badge" class="issue-key">NET-402</span>
+            <span id="severity-badge" class="sev-badge sev-p1">P1 Critical</span>
+            <span id="domain-badge" class="pill pill-domain">TLS / Reverse Proxy</span>
+          </div>
+          <h2 id="issue-summary" class="issue-title">Loading incident telemetry...</h2>
+        </div>
+        <div class="confidence-box">
+          <span class="conf-label">Confidence</span>
+          <strong id="conf-value" class="conf-value">94%</strong>
+        </div>
+      </div>
+      <p id="root-cause-text" class="root-cause"></p>
+      <div id="overlap-alert" class="overlap-alert hidden" role="alert"></div>
+      <div class="action-bar">
+        <button id="btn-post-jira" class="btn btn-primary" type="button">💬 Post Triage Brief to Jira Issue</button>
+        <button id="btn-copy-md" class="btn" type="button">📋 Copy Markdown Brief</button>
+        <button id="btn-reanalyze" class="btn btn-subtle" type="button">↻ Re-scan</button>
+      </div>
+      <p id="action-toast" class="toast" role="status"></p>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="triage" type="button" role="tab">🔍 Telemetry &amp; Runbook</button>
+      <button class="tab" data-tab="cidr" type="button" role="tab">🌐 CIDR Overlap Lab</button>
+      <button class="tab" data-tab="rovo" type="button" role="tab">🤖 Rovo Agent Actions</button>
+    </nav>
+
+    <!-- Tab 1: Telemetry & Runbook -->
+    <section id="tab-triage" class="tab-panel">
+      <div class="grid-2">
+        <article class="card">
+          <h3>Extracted Network Telemetry</h3>
+          <div class="telemetry-group">
+            <span class="t-label">IPv4 Addresses</span>
+            <div id="tel-ips" class="chip-row"></div>
+          </div>
+          <div class="telemetry-group">
+            <span class="t-label">CIDR Subnets</span>
+            <div id="tel-cidrs" class="chip-row"></div>
+          </div>
+          <div class="telemetry-group">
+            <span class="t-label">Ports &amp; Protocols</span>
+            <div id="tel-ports" class="chip-row"></div>
+          </div>
+          <div class="telemetry-group">
+            <span class="t-label">Linux Units / Hosts / HTTP</span>
+            <div id="tel-misc" class="chip-row"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>SRE Triage Checklist</h3>
+          <ul id="checklist-el" class="checklist"></ul>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-head-row">
+          <h3>Recommended Linux &amp; Network Commands</h3>
+          <button id="btn-copy-all-cmds" class="btn btn-subtle" type="button">📋 Copy All</button>
+        </div>
+        <div id="commands-list" class="commands-list"></div>
+      </article>
+    </section>
+
+    <!-- Tab 2: CIDR Overlap Lab -->
+    <section id="tab-cidr" class="tab-panel hidden">
+      <article class="card">
+        <h3>IPv4 CIDR Calculator &amp; Overlap Detector</h3>
+        <p class="muted">Enter one or more comma/space-separated IPv4 CIDR blocks to inspect usable ranges, RFC1918 scope, and routing collisions.</p>
+        <div class="cidr-input-row">
+          <input id="cidr-input" type="text" value="10.20.0.0/22, 10.20.2.0/24, 192.168.50.0/24" placeholder="10.20.0.0/22, 10.20.2.0/24" />
+          <button id="btn-inspect-cidr" class="btn btn-primary" type="button">Inspect CIDRs</button>
+        </div>
+        <div id="cidr-lab-alert" class="overlap-alert hidden"></div>
+        <div class="table-wrap">
+          <table class="cidr-table">
+            <thead>
+              <tr>
+                <th>Subnet</th>
+                <th>Netmask</th>
+                <th>Usable Range</th>
+                <th>Hosts</th>
+                <th>Scope</th>
+              </tr>
+            </thead>
+            <tbody id="cidr-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Tab 3: Rovo Agent Actions -->
+    <section id="tab-rovo" class="tab-panel hidden">
+      <article class="card">
+        <h3>Registered Atlassian Rovo Agent (`rovo:agent`)</h3>
+        <p class="muted">NetPulse Ops registers the <strong>NetPulse Ops Triage Agent</strong> with 3 Forge actions callable from Rovo Chat and Jira Automation:</p>
+        <div class="rovo-actions-grid">
+          <div class="rovo-card">
+            <span class="verb verb-get">GET</span>
+            <code>analyze-network-issue</code>
+            <p>Reads any Jira ticket's ADF body and comments, returning severity, root cause, extracted artifacts, and runbook commands.</p>
+          </div>
+          <div class="rovo-card">
+            <span class="verb verb-get">GET</span>
+            <code>inspect-cidr-subnets</code>
+            <p>Performs bitwise IPv4 CIDR math and detects overlapping VPC, VPN, or VLAN allocations.</p>
+          </div>
+          <div class="rovo-card">
+            <span class="verb verb-create">CREATE</span>
+            <code>post-triage-brief</code>
+            <p>Publishes a formatted Atlassian Document Format (ADF) triage comment directly onto the Jira issue.</p>
+          </div>
+        </div>
+        <h4 class="subhead">Generated Rovo / Jira Brief Preview</h4>
+        <pre id="rovo-md-preview" class="md-preview"></pre>
+      </article>
+    </section>
+  </div>
+</body>
+</html>
